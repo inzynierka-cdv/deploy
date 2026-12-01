@@ -1,0 +1,66 @@
+# Wspolny workflow: build obrazu -> Artifact Registry -> deploy.sh na VM-ce (SSH przez IAP).
+# Wywolywany z repozytoriow aplikacji, np.:
+#   jobs:
+#     deploy:
+#       uses: inzynierka-cdv/deploy/.github/workflows/build-deploy.yml@main
+#       with: { app: loader, vm: loader }
+# Wymaga zmiennych organizacji (outputy Terraforma): GCP_PROJECT_ID, GCP_WIF_PROVIDER, GCP_CI_SA,
+# GCP_REGISTRY, GCP_ZONE.
+name: build-deploy
+
+on:
+  workflow_call:
+    inputs:
+      app:
+        description: Nazwa obrazu i serwisu w compose (np. loader)
+        required: true
+        type: string
+      vm:
+        description: VM-ka bez prefiksu vm- (np. loader)
+        required: true
+        type: string
+      context:
+        description: Katalog z Dockerfile
+        required: false
+        type: string
+        default: "."
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # token OIDC dla Workload Identity Federation
+    # jeden deploy na VM-ke naraz (wspolna grupa z deploy-config.yml)
+    concurrency:
+      group: deploy-${{ inputs.vm }}
+      cancel-in-progress: false
+    env:
+      APP: ${{ inputs.app }}
+      VM: ${{ inputs.vm }}
+      TAG: ${{ github.sha }}
+      REGISTRY: ${{ vars.GCP_REGISTRY }}
+      ZONE: ${{ vars.GCP_ZONE }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_CI_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build i push obrazu
+        env:
+          CONTEXT: ${{ inputs.context }}
+        run: |
+          gcloud auth configure-docker "${REGISTRY%%/*}" --quiet
+          docker build -t "$REGISTRY/$APP:$TAG" "$CONTEXT"
+          docker push "$REGISTRY/$APP:$TAG"
+
+      - name: Deploy na vm-${{ inputs.vm }}
+        run: |
+          gcloud compute ssh "vm-$VM" --zone "$ZONE" --tunnel-through-iap --quiet \
+            --command "sudo /opt/deploy/deploy.sh $APP $TAG"

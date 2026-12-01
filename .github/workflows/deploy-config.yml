@@ -1,0 +1,40 @@
+# Wdraza zmiany z tego repo (compose, nginx, deploy.sh): git pull na VM-kach + restart z obecnymi tagami.
+# Deploy aplikacji (build-deploy.yml) celowo nie robi git pull.
+name: deploy-config
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+  workflow_dispatch:
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        vm: [ingest, loader] # vm-api: na razie bez deployu
+    concurrency:
+      group: deploy-${{ matrix.vm }}
+      cancel-in-progress: false
+    env:
+      VM: ${{ matrix.vm }}
+      ZONE: ${{ vars.GCP_ZONE }}
+    steps:
+      - uses: google-github-actions/auth@v2
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_CI_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: git pull + deploy.sh na vm-${{ matrix.vm }}
+        run: |
+          gcloud compute ssh "vm-$VM" --zone "$ZONE" --tunnel-through-iap --quiet \
+            --command "sudo git -C /opt/deploy pull --ff-only && sudo /opt/deploy/deploy.sh"

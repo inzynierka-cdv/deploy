@@ -1,0 +1,67 @@
+# vm-ingest: ingest za nginxem (HTTPS, Let's Encrypt) + cron wywolujacy pulle.
+# Zmienne ${...} pochodza z /etc/app/{config,secrets,tags}.env (zob. deploy.sh).
+name: ingest
+
+x-logging: &logging
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  ingest:
+    image: ${REGISTRY:?}/ingest:${INGEST_TAG:?brak INGEST_TAG - pierwszy deploy robi CI}
+    restart: unless-stopped
+    env_file: /etc/app/config.env # PROJECT_ID, BUCKET_NAME
+    environment:
+      SINK: gcs
+      INGEST_API_TOKEN: ${INGEST_API_TOKEN:?brak INGEST_API_TOKEN w /etc/app/secrets.env}
+      DATABASE_URL: sqlite:////srv/data/ingest.db # watermarki i rejestr plikow
+    volumes:
+      - ingest-data:/srv/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging: *logging
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?brak PUBLIC_HOST w /etc/app/config.env}
+    volumes:
+      # obraz nginx podstawia ${PUBLIC_HOST} w szablonach z /etc/nginx/templates
+      - ./nginx.conf:/etc/nginx/templates/default.conf.template:ro
+      - ../nginx/reload-loop.sh:/docker-entrypoint.d/50-reload-loop.sh:ro
+      - certs:/etc/letsencrypt:ro
+      - certbot-www:/var/www/certbot:ro
+    logging: *logging
+
+  certbot:
+    image: certbot/certbot:v3.0.1
+    restart: unless-stopped
+    # odnawia certyfikaty bliskie wygasniecia; nginx przeladowuje je sam (reload-loop.sh)
+    entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do certbot renew -q; sleep 12h & wait $${!}; done"]
+    volumes:
+      - certs:/etc/letsencrypt
+      - certbot-www:/var/www/certbot
+    logging: *logging
+
+  cron:
+    image: alpine:3.20
+    restart: unless-stopped
+    command: ["crond", "-f", "-l", "2"]
+    volumes:
+      - ./crontab:/etc/crontabs/root:ro
+      - /etc/app/secrets.env:/etc/app/secrets.env:ro # INGEST_API_TOKEN dla wywolan /pull
+    logging: *logging
+
+volumes:
+  ingest-data:
+  certs:
+  certbot-www:

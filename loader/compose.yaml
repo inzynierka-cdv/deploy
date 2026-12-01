@@ -1,0 +1,48 @@
+# vm-loader: Postgres + loader (subscriber Pub/Sub + /health). Brak publicznego IP i opublikowanych portow.
+# Zmienne ${...} pochodza z /etc/app/{config,secrets,tags}.env (zob. deploy.sh).
+name: loader
+
+x-logging: &logging
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: loader
+      POSTGRES_DB: loader
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?brak POSTGRES_PASSWORD w /etc/app/secrets.env}
+    volumes:
+      - postgres-data:/var/lib/postgresql # Postgres 18: wolumen w /var/lib/postgresql, nie .../data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U loader -d loader"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+
+  loader:
+    image: ${REGISTRY:?}/loader:${LOADER_TAG:?brak LOADER_TAG - pierwszy deploy robi CI}
+    restart: unless-stopped
+    # migracje przed startem aplikacji (scripts/migrate.py pomija juz zaaplikowane)
+    command: sh -c "python -m scripts.migrate && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    env_file: /etc/app/config.env # PROJECT_ID, BUCKET_NAME, SUBSCRIPTION
+    environment:
+      DATABASE_URL: postgresql+psycopg://loader:${POSTGRES_PASSWORD}@postgres:5432/loader
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # w obrazie slim nie ma curla; /health zwraca 503, gdy subscriber nie dziala
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging: *logging
+
+volumes:
+  postgres-data:
