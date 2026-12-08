@@ -113,12 +113,16 @@ main() {
 
   # --wait: czeka na healthchecki; nowa wersja, ktora nie wstaje, konczy deploy bledem
   if ! compose up -d --wait --wait-timeout 180 --remove-orphans; then
+    # Logi PRZED rollbackiem - po przywroceniu starej wersji kontener (i jego logi) znika
+    log "Logi nowej wersji (ostatnie 100 linii):"
+    compose ps -a || true
+    compose logs --no-color --tail 100 ${service:+"$service"} || true
     if [ -n "$service" ] && [ -n "$previous" ]; then
       log "Nowa wersja nie wstala - przywracam $service:$previous"
       set_tag "$service" "$previous"
       compose up -d --wait --wait-timeout 180 || true
     fi
-    die "deploy nie powiodl sie (docker compose -f $COMPOSE_FILE logs)"
+    die "deploy nie powiodl sie - przyczyna w logach powyzej"
   fi
 
   # Stare wersje obrazow szybko zapelnilyby dysk VM-ki (20 GB)

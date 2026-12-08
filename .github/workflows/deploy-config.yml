@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        vm: [ingest, loader] # vm-api: na razie bez deployu
+        vm: [ingest, loader, api]
     concurrency:
       group: deploy-${{ matrix.vm }}
       cancel-in-progress: false
