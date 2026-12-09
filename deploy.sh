@@ -81,6 +81,15 @@ ensure_cert() {
 # --- Main ----------------------------------------------------------------------
 
 main() {
+  # Jeden deploy na VM-ke naraz. concurrency w GitHub Actions dziala tylko w obrebie jednego repo, a te VM-ke
+  # wdrazaja rozne repo (aplikacja + deploy-config) i startup script; dwa rownolegle `compose up` na tym samym
+  # projekcie wywracaja sie na podmianie kontenera ("removal already in progress", "name already in use").
+  exec 9>/run/lock/app-deploy.lock
+  if ! flock -n 9; then
+    log "Inny deploy trwa na tej VM-ce - czekam (max 15 min)"
+    flock -w 900 9 || die "inny deploy trwa ponad 15 min"
+  fi
+
   [ -f "$CONFIG_DIR/config.env" ] || die "brak $CONFIG_DIR/config.env (tworzy go startup script)"
   set -a; . "$CONFIG_DIR/config.env"; set +a
   COMPOSE_FILE="$DEPLOY_DIR/$VM_NAME/compose.yaml"

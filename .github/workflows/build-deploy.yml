@@ -31,7 +31,7 @@ jobs:
     permissions:
       contents: read
       id-token: write # token OIDC dla Workload Identity Federation
-    # jeden deploy na VM-ke naraz (wspolna grupa z deploy-config.yml)
+    # jeden deploy na VM-ke naraz w obrebie repo; miedzy repo (aplikacja vs deploy-config) blokuje flock w deploy.sh
     concurrency:
       group: deploy-${{ inputs.vm }}
       cancel-in-progress: false
