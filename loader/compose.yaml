@@ -30,7 +30,8 @@ services:
     restart: unless-stopped
     # migracje przed startem aplikacji (scripts/migrate.py pomija juz zaaplikowane)
     command: sh -c "python -m scripts.migrate && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
-    # host:kontener - z zewnatrz 8080 (regula firewalla allow-api-to-loader, tylko z vm-api), w kontenerze uvicorn na 8000
+    # host:kontener - z zewnatrz 8080 (api czyta tu GET /offers), w kontenerze uvicorn na 8000
+    # docelowo tylko z vm-api (regula firewalla source_tags = ["api"]); teraz otwiera go allow-mvp
     ports:
       - "8080:8000"
     env_file: /etc/app/config.env # PROJECT_ID, BUCKET_NAME, SUBSCRIPTION

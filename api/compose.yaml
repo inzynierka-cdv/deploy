@@ -33,7 +33,9 @@ services:
       JWT_SECRET: ${JWT_SECRET:?brak JWT_SECRET w /etc/app/secrets.env}
       ALLOWED_ORIGINS: https://${PUBLIC_HOST:?brak PUBLIC_HOST w /etc/app/config.env}
       COOKIE_SECURE: "true"
-      # TODO: LOADER_DATABASE_URL (lista naborow z bazy loadera), GOOGLE_CLIENT_ID, CEIDG_API_TOKEN
+      # lista naborow z loader-api (GET /offers) po sieci VPC; vm-loader rozwiazuje wewnetrzny DNS GCE
+      LOADER_API_URL: ${LOADER_API_URL:-http://vm-loader:8080}
+      # TODO: GOOGLE_CLIENT_ID, CEIDG_API_TOKEN
     depends_on:
       postgres:
         condition: service_healthy
