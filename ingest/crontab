@@ -1,5 +1,7 @@
-# Harmonogram pulli ingesta (busybox crond, czas UTC). Wywolania ida wewnatrz sieci compose, z pominieciem nginxa.
+# Harmonogram pulli ingesta (busybox crond, czas UTC), co 6 h: 0/6/12/18. Komendy loadera (refresh_marts,
+# extract_calls) sa zgrane z tym harmonogramem w infra (local.loader_commands).
+# Wywolania ida wewnatrz sieci compose, z pominieciem nginxa.
 # Format: min godz dzien mies dzien_tyg polecenie
-0  5 * * * . /etc/app/secrets.env && wget -q -O- -T 900 --post-data= --header "Authorization: Bearer $INGEST_API_TOKEN" "http://ingest:8080/pull/xlsx?trigger=schedule"
-20 5 * * * . /etc/app/secrets.env && wget -q -O- -T 900 --post-data= --header "Authorization: Bearer $INGEST_API_TOKEN" "http://ingest:8080/pull/portal?trigger=schedule"
-40 5 * * * . /etc/app/secrets.env && wget -q -O- -T 900 --post-data= --header "Authorization: Bearer $INGEST_API_TOKEN" "http://ingest:8080/pull/feng?trigger=schedule"
+0  */6 * * * . /etc/app/secrets.env && wget -q -O- -T 900 --post-data= --header "Authorization: Bearer $INGEST_API_TOKEN" "http://ingest:8080/pull/xlsx?trigger=schedule"
+20 */6 * * * . /etc/app/secrets.env && wget -q -O- -T 900 --post-data= --header "Authorization: Bearer $INGEST_API_TOKEN" "http://ingest:8080/pull/portal?trigger=schedule"
+40 */6 * * * . /etc/app/secrets.env && wget -q -O- -T 900 --post-data= --header "Authorization: Bearer $INGEST_API_TOKEN" "http://ingest:8080/pull/feng?trigger=schedule"
