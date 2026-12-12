@@ -34,9 +34,13 @@ services:
     # docelowo tylko z vm-api (regula firewalla source_tags = ["api"]); teraz otwiera go allow-mvp
     ports:
       - "8080:8000"
-    env_file: /etc/app/config.env # PROJECT_ID, BUCKET_NAME, SUBSCRIPTION
+    env_file: /etc/app/config.env # PROJECT_ID, BUCKET_NAME, SUBSCRIPTION, COMMANDS_SUBSCRIPTION
     environment:
       DATABASE_URL: postgresql+psycopg://loader:${POSTGRES_PASSWORD}@postgres:5432/loader
+      # Ekstrakcja faktow z naborow przez Gemini na Vertex AI (komenda extract_calls z Cloud Scheduler).
+      # Kazdy przebieg kosztuje; "false" wylacza ja bez deployu obrazu. Model, region i limit maja domyslne
+      # wartosci w app/config.py; uwierzytelnienie przez ADC (konto serwisowe VM-ki), bez pliku z kluczem.
+      EXTRACT_ENABLED: "true"
     depends_on:
       postgres:
         condition: service_healthy
