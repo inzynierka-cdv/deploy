@@ -24,6 +24,13 @@ on:
         required: false
         type: string
         default: "."
+      build_args:
+        description: >-
+          Argumenty buildu (docker build --build-arg), po jednym KLUCZ=WARTOSC w linii. Trafiaja do obrazu,
+          wiec tylko wartosci jawne (np. NEXT_PUBLIC_*), nigdy sekrety.
+        required: false
+        type: string
+        default: ""
 
 jobs:
   build-deploy:
@@ -55,9 +62,15 @@ jobs:
       - name: Build i push obrazu
         env:
           CONTEXT: ${{ inputs.context }}
+          BUILD_ARGS: ${{ inputs.build_args }}
         run: |
           gcloud auth configure-docker "${REGISTRY%%/*}" --quiet
-          docker build -t "$REGISTRY/$APP:$TAG" "$CONTEXT"
+          # przez env i tablice, nie przez wklejenie do skryptu: wartosc nie moze wstrzyknac polecen
+          args=()
+          while IFS= read -r line; do
+            if [ -n "${line//[[:space:]]/}" ]; then args+=(--build-arg "$line"); fi
+          done <<< "$BUILD_ARGS"
+          docker build "${args[@]}" -t "$REGISTRY/$APP:$TAG" "$CONTEXT"
           docker push "$REGISTRY/$APP:$TAG"
 
       - name: Deploy na vm-${{ inputs.vm }}
