@@ -1,5 +1,6 @@
-# vm-loader: Postgres + loader (subscriber Pub/Sub + /health). Brak publicznego IP; loader opublikowany na 8080
-# tylko w sieci VPC (dostep wylacznie z vm-api przez firewall), Postgres bez opublikowanego portu.
+# vm-loader: Postgres + loader (subscriber Pub/Sub + komendy z Cloud Scheduler + GET /offers + /health).
+# Loader opublikowany na 8080 (MVP: publiczne IP i regula allow-mvp; docelowo tylko z vm-api, zob. infra/TODO.md),
+# Postgres bez opublikowanego portu.
 # Zmienne ${...} pochodza z /etc/app/{config,secrets,tags}.env (zob. deploy.sh).
 name: loader
 
