@@ -35,7 +35,9 @@ services:
       COOKIE_SECURE: "true"
       # lista naborow z loader-api (GET /offers) po sieci VPC; vm-loader rozwiazuje wewnetrzny DNS GCE
       LOADER_API_URL: ${LOADER_API_URL:-http://vm-loader:8080}
-      # TODO: GOOGLE_CLIENT_ID, CEIDG_API_TOKEN
+      # logowanie Google; z Terraforma (infra: google_client_id), pusty = wylaczone (POST /users/google -> 503)
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      # TODO: CEIDG_API_TOKEN
     depends_on:
       postgres:
         condition: service_healthy

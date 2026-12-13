@@ -20,7 +20,7 @@ Pliki na VM-ce:
 
 | Plik | Wlasciciel | Zawartosc |
 |---|---|---|
-| `/etc/app/config.env` | Terraform (startup script) | `VM_NAME`, `PROJECT_ID`, `BUCKET_NAME`, `SUBSCRIPTION`, `COMMANDS_SUBSCRIPTION`, `REGISTRY`, `PUBLIC_HOST` |
+| `/etc/app/config.env` | Terraform (startup script) | `VM_NAME`, `PROJECT_ID`, `BUCKET_NAME`, `SUBSCRIPTION`, `COMMANDS_SUBSCRIPTION`, `REGISTRY`, `PUBLIC_HOST`, `GOOGLE_CLIENT_ID` |
 | `/etc/app/secrets.env` | startup script (generuje raz) | `POSTGRES_PASSWORD`, `INGEST_API_TOKEN`, `JWT_SECRET` |
 | `/etc/app/tags.env` | `deploy.sh` | `<SERWIS>_TAG=<git-sha>` |
 
