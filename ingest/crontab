@@ -2,6 +2,9 @@
 # extract_calls) sa zgrane z tym harmonogramem w infra (local.loader_commands).
 # Wywolania ida wewnatrz sieci compose, z pominieciem nginxa.
 # Format: min godz dzien mies dzien_tyg polecenie
-0  */6 * * * . /etc/app/secrets.env && wget -q -O- -T 900 --post-data= --header "Authorization: Bearer $INGEST_API_TOKEN" "http://ingest:8080/pull/xlsx?trigger=schedule"
-20 */6 * * * . /etc/app/secrets.env && wget -q -O- -T 900 --post-data= --header "Authorization: Bearer $INGEST_API_TOKEN" "http://ingest:8080/pull/portal?trigger=schedule"
-40 */6 * * * . /etc/app/secrets.env && wget -q -O- -T 900 --post-data= --header "Authorization: Bearer $INGEST_API_TOKEN" "http://ingest:8080/pull/feng?trigger=schedule"
+0  */6 * * * . /etc/app/secrets.env && wget -q -O- -T 3300 --post-data= --header "Authorization: Bearer $INGEST_API_TOKEN" "http://ingest:8080/pull?source=xlsx&trigger=schedule"
+20 */6 * * * . /etc/app/secrets.env && wget -q -O- -T 3300 --post-data= --header "Authorization: Bearer $INGEST_API_TOKEN" "http://ingest:8080/pull?source=portal&trigger=schedule"
+40 */6 * * * . /etc/app/secrets.env && wget -q -O- -T 3300 --post-data= --header "Authorization: Bearer $INGEST_API_TOKEN" "http://ingest:8080/pull?source=feng&trigger=schedule"
+10 1,7,13,19 * * * . /etc/app/secrets.env && wget -q -O- -T 3300 --post-data= --header "Authorization: Bearer $INGEST_API_TOKEN" "http://ingest:8080/pull?source=call_page&trigger=schedule"
+10 2,8,14,20 * * * . /etc/app/secrets.env && wget -q -O- -T 3300 --post-data= --header "Authorization: Bearer $INGEST_API_TOKEN" "http://ingest:8080/pull?source=call_page&trigger=schedule"
+10 3,9,15,21 * * * . /etc/app/secrets.env && wget -q -O- -T 3300 --post-data= --header "Authorization: Bearer $INGEST_API_TOKEN" "http://ingest:8080/pull?source=call_document&trigger=schedule"
