@@ -42,6 +42,8 @@ services:
       # Kazdy przebieg kosztuje; "false" wylacza ja bez deployu obrazu. Model, region i limit maja domyslne
       # wartosci w app/config.py; uwierzytelnienie przez ADC (konto serwisowe VM-ki), bez pliku z kluczem.
       EXTRACT_ENABLED: "true"
+      # v7 ma osobny cache i wymaga ponownej platnej ekstrakcji. Najpierw ocena na etykietach.
+      EXTRACT_COMPACT: "${EXTRACT_COMPACT:-false}"
     depends_on:
       postgres:
         condition: service_healthy

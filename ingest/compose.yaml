@@ -54,6 +54,8 @@ services:
 
   cron:
     image: alpine:3.20
+    labels:
+      grantoo.crontab.sha256: "${CRONTAB_SHA:-manual}"
     restart: unless-stopped
     command: ["crond", "-f", "-l", "2"]
     volumes:

@@ -118,6 +118,11 @@ main() {
     die "uzycie: deploy.sh [<serwis> <tag>]"
   fi
 
+  # Po git pull plik montowany przez bind moze miec nowy inode. Zmiana etykiety odtworzy cron.
+  if [ "$VM_NAME" = "ingest" ]; then
+    CRONTAB_SHA=$(sha256sum "$DEPLOY_DIR/ingest/crontab")
+    export CRONTAB_SHA="${CRONTAB_SHA%% *}"
+  fi
   ensure_cert
 
   # --wait: czeka na healthchecki; nowa wersja, ktora nie wstaje, konczy deploy bledem
