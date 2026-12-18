@@ -78,6 +78,33 @@ ensure_cert() {
   fi
 }
 
+# --- Rola tylko do odczytu w Postgresie (pgAdmin) ------------------------------
+
+# Tworzy (albo synchronizuje) role pgreader: logowanie hasłem z secrets.env (PG_READER_PASSWORD, z Secret Managera),
+# pg_read_all_data i domyslnie transakcje tylko do odczytu. pg_read_all_data obejmuje tez przyszle tabele i widoki
+# zmaterializowane, wiec nowe migracje nie wymagaja nowych GRANT-ow. Idempotentne, wolane po kazdym udanym deployu.
+# Pomija VM-ki bez Postgresa (ingest) i te bez hasla w secrets.env (infra jeszcze niezaaplikowane).
+# Haslo idzie przez zmienna srodowiskowa i `\set ... `printenv``, nie przez argumenty procesow.
+ensure_db_reader() {
+  grep -q '^  postgres:' "$COMPOSE_FILE" || return 0
+  local pw; pw="$(grep '^PG_READER_PASSWORD=' "$CONFIG_DIR/secrets.env" | cut -d= -f2- || true)"
+  if [ -z "$pw" ]; then
+    log "Brak PG_READER_PASSWORD w secrets.env - pomijam role pgreader"
+    return 0
+  fi
+  log "Synchronizuje role pgreader w Postgresie"
+  PG_READER_PASSWORD="$pw" compose exec -T -e PG_READER_PASSWORD postgres \
+    sh -c 'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null <<'SQL'
+SET client_min_messages = warning; -- bez NOTICE przy ponownym GRANT
+\set pw `printenv PG_READER_PASSWORD`
+SELECT 'CREATE ROLE pgreader LOGIN'
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pgreader')\gexec
+ALTER ROLE pgreader WITH LOGIN PASSWORD :'pw';
+GRANT pg_read_all_data TO pgreader;
+ALTER ROLE pgreader SET default_transaction_read_only = on;
+SQL
+}
+
 # --- Main ----------------------------------------------------------------------
 
 main() {
@@ -133,6 +160,9 @@ main() {
     fi
     die "deploy nie powiodl sie - przyczyna w logach powyzej"
   fi
+
+  # Blad tutaj nie wywraca deployu: aplikacje juz dzialaja, a pgAdmin to dodatek
+  ensure_db_reader || log "Nie udalo sie zsynchronizowac roli pgreader (pgAdmin moze nie dzialac)"
 
   # Stare wersje obrazow szybko zapelnilyby dysk VM-ki (20 GB)
   docker image prune -af >/dev/null
