@@ -21,7 +21,7 @@ Pliki na VM-ce:
 | Plik | Wlasciciel | Zawartosc |
 |---|---|---|
 | `/etc/app/config.env` | Terraform (startup script) | `VM_NAME`, `PROJECT_ID`, `BUCKET_NAME`, `SUBSCRIPTION`, `COMMANDS_SUBSCRIPTION`, `REGISTRY`, `PUBLIC_HOST`, `GOOGLE_CLIENT_ID` |
-| `/etc/app/secrets.env` | startup script (generuje raz) | `POSTGRES_PASSWORD`, `INGEST_API_TOKEN`, `JWT_SECRET` |
+| `/etc/app/secrets.env` | startup script (generuje raz; hasla wspolne z Secret Managera przy kazdym starcie) | `POSTGRES_PASSWORD`, `INGEST_API_TOKEN`, `JWT_SECRET`, `PGADMIN_PASSWORD`, `PG_READER_PASSWORD` |
 | `/etc/app/tags.env` | `deploy.sh` | `<SERWIS>_TAG=<git-sha>` |
 
 ## Podpiecie nowej aplikacji
@@ -41,6 +41,27 @@ Pliki na VM-ce:
    ```
 
 3. Push tego repo (nowy compose na VM-kach), potem push aplikacji (pierwszy tag).
+
+## Logi i bazy
+
+**Logi kontenerow** ze wszystkich 3 VM-ek trafiaja do Cloud Logging (sterownik `gcplogs`), wiec nie trzeba wchodzic przez SSH. W Logs Explorer:
+
+```
+resource.type="gce_instance"
+jsonPayload.container.name="/loader-loader-1"      # kontener; nazwa to <projekt>-<serwis>-1
+```
+
+Nazwy kontenerow: `api-api-1`, `api-frontend-1`, `api-nginx-1`, `api-pgadmin-1`, `api-postgres-1`, `loader-loader-1`, `loader-postgres-1`, `ingest-ingest-1`, `ingest-nginx-1`, `ingest-cron-1`. Pozostale filtry: `jsonPayload.instance.name="vm-api"`, `jsonPayload.data:"ERROR"` (poziom jest w tresci linii). Historia pulli ingestu: `jsonPayload.container.name="/ingest-ingest-1" jsonPayload.data:"run "`. Dokladne nazwy pol warto sprawdzic na pierwszym wpisie. Na VM-ce `docker logs` dalej dziala.
+
+**Bazy w przegladarce:** pgAdmin pod `https://<PUBLIC_HOST vm-api>/pgadmin/` (adres z outputu `nip_io_hosts` w infra). Jedna instancja widzi obie bazy, `api` i `loader`, rola `pgreader` tylko do odczytu (np. `SELECT * FROM ops.runs ORDER BY started_at DESC LIMIT 20` na loaderze).
+
+```bash
+# haslo logowania do pgAdmina (login: admin@inzynierka-cdv.pl) i haslo roli pgreader
+gcloud secrets versions access latest --secret=pgadmin-password
+gcloud secrets versions access latest --secret=pg-reader-password
+```
+
+Przy pierwszym polaczeniu z serwerem pgAdmin pyta o haslo `pgreader`: wpisz je raz z opcja "Save password". Ingest trzyma przebiegi w SQLite, wiec nie ma go w pgAdminie: patrz `GET /runs` (token) albo linie `run ...` w logach.
 
 ## Najczesciej potrzebne na VM-ce
 
