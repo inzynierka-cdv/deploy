@@ -3,10 +3,17 @@
 # Zmienne ${...} pochodza z /etc/app/{config,secrets,tags}.env (zob. deploy.sh).
 name: api
 
+# Logi kontenerow ida do Cloud Logging (sterownik gcplogs, konto serwisowe VM-ki z rola logging.logWriter z infra).
+# non-blocking: aplikacja nie czeka na wysylke logow. cache-*: lokalna kopia, dzieki ktorej `docker logs` i
+# `compose logs` (deploy.sh drukuje je przed rollbackiem) dzialaja jak dotad; zastepuje max-size/max-file z json-file.
+# Kazdy serwis ma `logging: *logging`, inaczej jego logi zostana tylko na VM-ce.
 x-logging: &logging
+  driver: gcplogs
   options:
-    max-size: "10m"
-    max-file: "3"
+    mode: non-blocking
+    max-buffer-size: 4m
+    cache-max-size: "10m"
+    cache-max-file: "3"
 
 services:
   postgres:
@@ -60,6 +67,34 @@ services:
       start_period: 20s
     logging: *logging
 
+  # Przegladarkowy dostep do baz: api (lokalnie) i loader (po VPC, vm-loader:5432), rola pgreader tylko do odczytu.
+  # Dostepny pod /pgadmin/ (nginx.conf); haslo logowania i haslo pgreader pochodza z Secret Managera (infra).
+  pgadmin:
+    image: dpage/pgadmin4:9.20.0
+    restart: unless-stopped
+    environment:
+      # tylko identyfikator logowania, pgAdmin nie wysyla poczty
+      PGADMIN_DEFAULT_EMAIL: admin@inzynierka-cdv.pl
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?brak PGADMIN_PASSWORD w /etc/app/secrets.env (sekret pgadmin-password z infra)}
+      PGADMIN_DISABLE_POSTFIX: "true"
+      # lista serwerow wczytywana tylko przy pierwszym starcie (pozniej zyje w wolumenie)
+      PGADMIN_SERVER_JSON_FILE: /pgadmin4/servers.json
+      PGADMIN_CONFIG_MAX_LOGIN_ATTEMPTS: "5"
+      PGADMIN_CONFIG_SESSION_COOKIE_SECURE: "True" # tylko przez HTTPS (nginx przekierowuje 80 -> 443)
+    volumes:
+      - ./pgadmin-servers.json:/pgadmin4/servers.json:ro
+      - pgadmin-data:/var/lib/pgadmin
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/misc/ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 60s # pierwszy start (migracja bazy pgAdmina) trwa dluzej
+    logging: *logging
+
   nginx:
     image: nginx:1.27-alpine
     restart: unless-stopped
@@ -88,5 +123,6 @@ services:
 
 volumes:
   postgres-data:
+  pgadmin-data:
   certs:
   certbot-www:

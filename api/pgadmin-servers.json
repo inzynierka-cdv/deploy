@@ -1,0 +1,22 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "api (vm-api)",
+      "Group": "Servers",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "api",
+      "Username": "pgreader",
+      "SSLMode": "prefer"
+    },
+    "2": {
+      "Name": "loader (vm-loader)",
+      "Group": "Servers",
+      "Host": "vm-loader",
+      "Port": 5432,
+      "MaintenanceDB": "loader",
+      "Username": "pgreader",
+      "SSLMode": "prefer"
+    }
+  }
+}
