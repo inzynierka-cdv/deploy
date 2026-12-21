@@ -2,10 +2,17 @@
 # Zmienne ${...} pochodza z /etc/app/{config,secrets,tags}.env (zob. deploy.sh).
 name: ingest
 
+# Logi kontenerow ida do Cloud Logging (sterownik gcplogs, konto serwisowe VM-ki z rola logging.logWriter z infra).
+# non-blocking: aplikacja nie czeka na wysylke logow. cache-*: lokalna kopia, dzieki ktorej `docker logs` i
+# `compose logs` (deploy.sh drukuje je przed rollbackiem) dzialaja jak dotad; zastepuje max-size/max-file z json-file.
+# Kazdy serwis ma `logging: *logging`, inaczej jego logi zostana tylko na VM-ce.
 x-logging: &logging
+  driver: gcplogs
   options:
-    max-size: "10m"
-    max-file: "3"
+    mode: non-blocking
+    max-buffer-size: 4m
+    cache-max-size: "10m"
+    cache-max-file: "3"
 
 services:
   ingest:

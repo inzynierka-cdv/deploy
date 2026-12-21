@@ -1,13 +1,20 @@
 # vm-loader: Postgres + loader (subscriber Pub/Sub + komendy z Cloud Scheduler + GET /offers + /health).
-# Loader opublikowany na 8080 (MVP: publiczne IP i regula allow-mvp; docelowo tylko z vm-api, zob. infra/TODO.md),
-# Postgres bez opublikowanego portu.
+# Loader opublikowany na 8080 (MVP: publiczne IP i regula allow-mvp; docelowo tylko z vm-api, zob. infra/TODO.md).
+# Postgres na 5432 tylko dla pgAdmina z vm-api: port otwiera regula allow-pg-api-to-loader (infra), z internetu jest zamkniety.
 # Zmienne ${...} pochodza z /etc/app/{config,secrets,tags}.env (zob. deploy.sh).
 name: loader
 
+# Logi kontenerow ida do Cloud Logging (sterownik gcplogs, konto serwisowe VM-ki z rola logging.logWriter z infra).
+# non-blocking: aplikacja nie czeka na wysylke logow. cache-*: lokalna kopia, dzieki ktorej `docker logs` i
+# `compose logs` (deploy.sh drukuje je przed rollbackiem) dzialaja jak dotad; zastepuje max-size/max-file z json-file.
+# Kazdy serwis ma `logging: *logging`, inaczej jego logi zostana tylko na VM-ce.
 x-logging: &logging
+  driver: gcplogs
   options:
-    max-size: "10m"
-    max-file: "3"
+    mode: non-blocking
+    max-buffer-size: 4m
+    cache-max-size: "10m"
+    cache-max-file: "3"
 
 services:
   postgres:
@@ -17,6 +24,9 @@ services:
       POSTGRES_USER: loader
       POSTGRES_DB: loader
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?brak POSTGRES_PASSWORD w /etc/app/secrets.env}
+    # pgAdmin z vm-api laczy sie rola pgreader (tylko odczyt), ktora zaklada deploy.sh (ensure_db_reader)
+    ports:
+      - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql # Postgres 18: wolumen w /var/lib/postgresql, nie .../data
     healthcheck:
